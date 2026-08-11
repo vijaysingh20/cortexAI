@@ -3,16 +3,18 @@ import axios from "axios";
 export const loadMemory = async (state) => {
     try {
         if(!state.conversationId) {
-            console.error("No conversationId provided in state.");
-            return { messages: [] };
+            console.log("No conversationId provided in state.");
+            return { messages: [], summary: "" };
         }
-        const messages = await axios.get(`${process.env.CHAT_SERVICE_URL}/get-messages/${state.conversationId}`);
-        if(!messages.data || messages.data.length === 0) {
-            return { messages: [] };
-        }
-        console.log(`Loaded ${messages.data.length} messages for conversationId:`, state.conversationId);
+        const { data } = await axios.get(`${process.env.CHAT_SERVICE_URL}/get-memory/${state.conversationId}`);
+        const summary = data?.summary || "";
 
-        let filteredMessages = messages.data.filter((message) => {
+        if(!data?.messages || data.messages.length === 0) {
+            return { messages: [], summary };
+        }
+        console.log(`Loaded ${data.messages.length} messages for conversationId:`, state.conversationId);
+
+        let filteredMessages = data.messages.filter((message) => {
             return message.role !== "system" && !!(message.content?.trim());
         })
         filteredMessages = filteredMessages.map((message) => {
@@ -22,9 +24,9 @@ export const loadMemory = async (state) => {
             };
         });
         filteredMessages = filteredMessages.slice(-20);
-        return { messages: filteredMessages };
+        return { messages: filteredMessages, summary };
     } catch (error) {
         console.error("Error loading memory:", error.message);
-        return { messages: [] };
+        return { messages: [], summary: "" };
     }
 }

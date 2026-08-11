@@ -6,10 +6,13 @@ export const chatAgent = async (state) => {
         You are a helpful AI assistant.
         Based on the user's prompt, provide a detailed and informative response.
     `;
+    const systemPrompt = state.summary
+        ? `${prompt}\n\nSummary of earlier conversation:\n${state.summary}`
+        : prompt;
     const response = await llm.invoke([
         {
             "role": "system",
-            "content": prompt
+            "content": systemPrompt
         },
         ...state.messages,
         {

@@ -1,8 +1,9 @@
 import redis from "../../../shared/redis/redis.js";
 
-const TTL_SECONDS = 60 * 60 * 24;
+const TTL_SECONDS = 60 * 60 * 2;
+const MAX_CACHED_MESSAGES = 20;
 
-const memoryKey = (conversationId) => `messages:${conversationId}`;
+const memoryKey = (conversationId) => `memory:${conversationId}`;
 
 export const getMemory = async (conversationId) => {
     try {
@@ -24,7 +25,7 @@ export const setMemory = async (conversationId, messages) => {
         await redis
             .multi()
             .del(key)
-            .rpush(key, ...messages.map((message) => JSON.stringify(message)))
+            .rpush(key, ...messages.slice(-MAX_CACHED_MESSAGES).map((message) => JSON.stringify(message)))
             .expire(key, TTL_SECONDS)
             .exec();
     } catch (error) {
@@ -36,7 +37,13 @@ export const appendMemory = async (conversationId, message) => {
     try {
         const key = memoryKey(conversationId);
         const length = await redis.rpushx(key, JSON.stringify(message));
-        if (length > 0) await redis.expire(key, TTL_SECONDS);
+        if (!length) return;
+
+        await redis
+            .multi()
+            .ltrim(key, -MAX_CACHED_MESSAGES, -1)
+            .expire(key, TTL_SECONDS)
+            .exec();
     } catch (error) {
         console.error("Memory append failed:", error.message);
     }

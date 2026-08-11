@@ -1,5 +1,6 @@
 import Conversation from "../models/conversation.model.js";
 import Message from "../models/message.model.js";
+import ConversationMemory from "../models/conversation-memory.model.js";
 import { getMemory, setMemory, appendMemory, clearMemory } from "../config/getMemory.js";
 
 export const createConversation = async (req, res) => {
@@ -93,19 +94,55 @@ export const getMessages = async (req, res) => {
     const { conversationId } = req.params;
     console.log("Fetching messages for conversationId:", conversationId);
     try {
-        const cached = await getMemory(conversationId);
-        if (cached) {
-            console.log(`Served ${cached.length} messages from cache for conversationId:`, conversationId);
-            return res.status(200).json(cached);
-        }
-
         const messages = await Message.find({ conversationId }).sort({ createdAt: 1 }).lean();
-        await setMemory(conversationId, messages);
 
         console.log(`Fetched ${messages.length} messages for conversationId:`, conversationId);
         return res.status(200).json(messages);
     } catch (error) {
         console.error("Error fetching messages:", error);
+        return res.status(500).json({ error: error.message });
+    }
+}
+
+export const getConversationMemory = async (req, res) => {
+    try {
+        const { conversationId } = req.params;
+        const memory = await ConversationMemory.findOne({ conversationId });
+        const summary = memory?.summary || "";
+
+        const cached = await getMemory(conversationId);
+        if (cached) {
+            return res.status(200).json({ summary, messages: cached });
+        }
+
+        const filter = { conversationId };
+        if (memory?.summarizedThrough) {
+            filter.createdAt = { $gt: memory.summarizedThrough };
+        }
+
+        const tailMessages = await Message.find(filter).sort({ createdAt: 1 }).lean();
+        await setMemory(conversationId, tailMessages);
+
+        return res.status(200).json({ summary, messages: tailMessages });
+    } catch (error) {
+        console.error("Error fetching memory:", error);
+        return res.status(500).json({ error: error.message });
+    }
+}
+
+export const updateConversationMemory = async (req, res) => {
+    try {
+        const memory = await ConversationMemory.findOneAndUpdate(
+            {conversationId: req.params.conversationId},
+            {summary: req.body.summary, summarizedThrough: req.body.summarizedThrough},
+            {new: true, upsert: true}
+        );
+
+        await clearMemory(req.params.conversationId);
+
+        return res.status(200).json(memory);
+    } catch (error) {
+        console.error("Error updating memory:", error);
         return res.status(500).json({ error: error.message });
     }
 }

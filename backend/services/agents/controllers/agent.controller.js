@@ -1,6 +1,7 @@
 import axios from "axios";
 import { graph } from "../graph/graph.js";
 import { AGENTS } from "../graph/router.js";
+import { summarize } from "../graph/summarize.js";
 
 export const callAgent = async (req, res) => {
     try {
@@ -29,6 +30,11 @@ export const callAgent = async (req, res) => {
             role: "assistant",
             content: response
         })
+
+        // Deliberately not awaited — summarization must not delay the reply.
+        summarize(conversationId).catch((error) => {
+            console.error("Summarization failed:", error.message);
+        });
 
         return res.status(200).json({ response, agentUsed: result.agentUsed });
     } catch (error) {
