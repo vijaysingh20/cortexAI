@@ -1,5 +1,6 @@
 import Conversation from "../models/conversation.model.js";
 import Message from "../models/message.model.js";
+import { getMemory, setMemory, appendMemory, clearMemory } from "../config/getMemory.js";
 
 export const createConversation = async (req, res) => {
     try {
@@ -60,6 +61,8 @@ export const deleteConversation = async (req, res) => {
             return res.status(404).json({ error: "Conversation not found" });
         }
         await Message.deleteMany({ conversationId: req.params.conversationId });
+        await clearMemory(req.params.conversationId);
+
         return res.status(200).json({ message: "Conversation and associated messages deleted successfully" });
     } catch (error) {
         console.error("Error deleting conversation:", error);
@@ -77,6 +80,8 @@ export const saveMessage = async (req, res) => {
             role,
             content
         });
+        await appendMemory(conversationId, message.toObject());
+
         return res.status(201).json(message);
     } catch (error) {
         console.error("Error saving message:", error);
@@ -85,10 +90,19 @@ export const saveMessage = async (req, res) => {
 }
 
 export const getMessages = async (req, res) => {
-    console.log("Fetching messages for conversationId:", req.params.conversationId);
+    const { conversationId } = req.params;
+    console.log("Fetching messages for conversationId:", conversationId);
     try {
-        const messages = await Message.find({ conversationId: req.params.conversationId }).sort({ createdAt: 1 });
-        console.log(`Fetched ${messages.length} messages for conversationId:`, req.params.conversationId);
+        const cached = await getMemory(conversationId);
+        if (cached) {
+            console.log(`Served ${cached.length} messages from cache for conversationId:`, conversationId);
+            return res.status(200).json(cached);
+        }
+
+        const messages = await Message.find({ conversationId }).sort({ createdAt: 1 }).lean();
+        await setMemory(conversationId, messages);
+
+        console.log(`Fetched ${messages.length} messages for conversationId:`, conversationId);
         return res.status(200).json(messages);
     } catch (error) {
         console.error("Error fetching messages:", error);
