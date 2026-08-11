@@ -9,11 +9,7 @@ export const callAgent = async (req, res) => {
         // Anything unrecognised falls through to automatic routing.
         const forcedAgent = AGENTS.includes(agent) ? agent : undefined;
         console.log("Calling agent with prompt:", prompt, "and conversationId:", conversationId);
-        await axios.post(`${process.env.CHAT_SERVICE_URL}/save-message`, {
-            conversationId,
-            role: "user",
-            content: prompt
-        })
+
         const result = await graph.invoke({
             prompt,
             conversationId,
@@ -21,6 +17,12 @@ export const callAgent = async (req, res) => {
         });
 
         const response = result.aiResponse;
+
+        await axios.post(`${process.env.CHAT_SERVICE_URL}/save-message`, {
+            conversationId,
+            role: "user",
+            content: prompt
+        })
 
         await axios.post(`${process.env.CHAT_SERVICE_URL}/save-message`, {
             conversationId,

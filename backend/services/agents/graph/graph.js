@@ -7,6 +7,7 @@ import { codingAgent } from "../agents/coding.agent.js";
 import { imageAgent } from "../agents/image.agent.js";
 import { pdfAgent } from "../agents/pdf.agent.js";
 import { pptAgent } from "../agents/ppt.agent.js";
+import { loadMemory } from "./loadMemory.js";
 
 const workflow = new StateGraph(agentState);
 
@@ -17,8 +18,10 @@ workflow.addNode("coding", codingAgent);
 workflow.addNode("image", imageAgent);
 workflow.addNode("pdf", pdfAgent);
 workflow.addNode("ppt", pptAgent);
+workflow.addNode("memory", loadMemory)
 
-workflow.addEdge("__start__", "router");
+workflow.addEdge("__start__", "memory");
+workflow.addEdge("memory", "router");
 workflow.addConditionalEdges("router", (state) => {
     switch (state.agentUsed) {
         case "chat":

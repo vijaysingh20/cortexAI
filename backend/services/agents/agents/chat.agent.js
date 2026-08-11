@@ -11,13 +11,13 @@ export const chatAgent = async (state) => {
             "role": "system",
             "content": prompt
         },
+        ...state.messages,
         {
             "role": "user",
             "content": state.prompt
         }
     ]);
     return {
-        ...state,
         aiResponse: response.content
     }
 }
